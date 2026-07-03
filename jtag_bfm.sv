@@ -1,17 +1,17 @@
 class jtag_bfm;
 
- // virtual jtag_if vif;
-  virtual debug_if vif;
+  virtual jtag_if vif;
+
+  function new(virtual jtag_if vif);
+    this.vif = vif;
+  endfunction
   
-  function new(virtual debug_if vif);
-  this.vif = vif;
-endfunction
   
    task run_clock();
-    vif.tck = 1'b0;
+    vif.tclk = 1'b0;
     forever begin
-      #5 vif.tck = 1'b1;
-      #5 vif.tck = 1'b0;
+      #5 vif.tclk = 1'b1;
+      #5 vif.tclk = 1'b0;
     end
   endtask
 
@@ -19,7 +19,7 @@ endfunction
   
 task reset_tap();
     vif.trst_n = 0;
-    repeat (5) @(posedge vif.tck);
+    repeat (5) @(posedge vif.tclk);
     vif.trst_n = 1;
   endtask
 
@@ -35,10 +35,10 @@ task reset_tap();
   endtask
 
 task run_pclk();
-    vif.PCLK = 1'b0;
+    vif.pclk = 1'b0;
     forever begin
-      #10 vif.PCLK = 1'b1;
-      #10 vif.PCLK = 1'b0;
+      #10 vif.pclk = 1'b1;
+      #10 vif.pclk = 1'b0;
     end
   endtask
 
@@ -50,21 +50,21 @@ task apply_resets();
   
   vif.trst_n     = 1'b0;
   vif.dbg_resetn = 1'b0;
-  vif.PRESETn    = 1'b0;
+  //vif.PRESETn    = 1'b0;
 
-  repeat (5) @(posedge vif.tck);
- @(negedge vif.tck);
+  repeat (5) @(posedge vif.tclk);
+ @(negedge vif.tclk);
     vif.trst_n     = 1'b1;
     vif.dbg_resetn = 1'b1;
-    vif.PRESETn    = 1'b1;
+    //vif.PRESETn    = 1'b1;
 
 endtask
 
 
  task drive_tms(input bit val);
-    @(negedge vif.tck);   // drive on falling edge
+    @(negedge vif.tclk);   // drive on falling edge
     vif.tms = val;
-    @(posedge vif.tck);   // TAP samples on rising edge 
+    @(posedge vif.tclk);   // TAP samples on rising edge 
   endtask
   
 
@@ -108,12 +108,12 @@ task shift_ir(
 
 for (int i = 0; i < 5; i++) begin
 
-    @(negedge vif.tck);
+    @(negedge vif.tclk);
 
     vif.tdi = instr[i];
     vif.tms = (i == 4) ? 1'b1 : 1'b0;
 
-    @(posedge vif.tck);
+    @(posedge vif.tclk);
 
     ir_resp[i] = vif.tdo;
 
@@ -134,11 +134,11 @@ endtask
    
   for (int i = 0; i < 32; i++) begin
 
-    @(negedge vif.tck);
+    @(negedge vif.tclk);
   vif.tdi = din[i];
   vif.tms = (i == 31) ? 1'b1 : 1'b0;
 
-  @(posedge vif.tck);        
+  @(posedge vif.tclk);        
   dout[i] = vif.tdo;
     end
 
@@ -153,16 +153,17 @@ task shift_dr_41(input bit [40:0] din,
                  output bit [40:0] dout);
    
   for (int i = 0; i < 41; i++) begin
-@(negedge vif.tck);
+@(negedge vif.tclk);
   vif.tdi = din[i];
   vif.tms = (i == 40) ? 1'b1 : 1'b0;;
 
-  @(posedge vif.tck);      
+  @(posedge vif.tclk);      
   dout[i] = vif.tdo;
   end
 
   drive_tms(1);
   drive_tms(0);
+  $display("dr_in = %h", din);
 endtask
 
 //```````````````````````````````````DMI_WRITE```````````````````````````````````//
@@ -180,7 +181,7 @@ endtask
 
     // {ADDR, DATA, OP}
     dr_in = {addr, data, 2'b10};
-
+    $display("dr_in = %h", dr_in);
     // SELECT DMI ACCESS REGISTER
     goto_shift_ir();
     shift_ir(5'h11, ir_resp);
@@ -204,7 +205,7 @@ endtask
 
     // READ COMMAND
     dr_in = {addr, 32'h0, 2'b01};
-
+$display("dr_in = %h", dr_in);
     // SELECT DMI REGISTER
     goto_shift_ir();
     shift_ir(5'h11, ir_resp);
@@ -239,18 +240,18 @@ endtask
   
   goto_shift_dr();
 
-  @(negedge vif.tck);
+  @(negedge vif.tclk);
 
   vif.tdi = bypass_in;
   vif.tms = 1'b0;
 
-  @(posedge vif.tck);
+  @(posedge vif.tclk);
 
- @(negedge vif.tck);
+ @(negedge vif.tclk);
 
   vif.tdi = 1'b0;
   vif.tms = 1'b1;
-@(posedge vif.tck);
+@(posedge vif.tclk);
   
 
   bypass_out = vif.tdo;
@@ -283,6 +284,3 @@ endtask
 
   endtask
  endclass
-
-
-
