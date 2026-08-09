@@ -7,7 +7,7 @@ class jtag_txn extends uvm_sequence_item;
   
        bit [31:0] rdata;
 
-  constraint op_c {if (instr==5'h11)op inside {2'b01, 2'b10};
+  constraint op_c {if (instr==5'h11)op inside{ 2'b00, 2'b01, 2'b10};
                    else
                    op==2'b00;}
 

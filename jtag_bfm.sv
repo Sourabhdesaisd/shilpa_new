@@ -6,15 +6,19 @@ class jtag_bfm;
     this.vif = vif;
   endfunction
   
-  
-   task run_clock();
-    vif.tclk = 1'b0;
-    forever begin
-      #5 vif.tclk = 1'b1;
-      #5 vif.tclk = 1'b0;
-    end
-  endtask
+ time tck_period = 200ns;   // 5 kHz during boot
+task run_clock();
 
+    vif.tclk = 1'b0;
+
+    forever begin
+        #(tck_period/2) vif.tclk = 1'b1;
+        #(tck_period/2) vif.tclk = 1'b0;
+    end
+
+endtask
+ 
+   
   // RESET
   
 task reset_tap();
@@ -26,22 +30,14 @@ task reset_tap();
 
   //dbg
 
- task run_dbg_clock();
-    vif.dbg_clk = 1'b0;
+ /*task run_dbg_clock();
+    vif.tclk = 1'b0;
     forever begin
-      #10 vif.dbg_clk = 1'b1;
-      #10 vif.dbg_clk = 1'b0;
+      #10 vif.tclk = 1'b1;
+      #10 vif.tclk = 1'b0;
     end
   endtask
-
-task run_pclk();
-    vif.pclk = 1'b0;
-    forever begin
-      #10 vif.pclk = 1'b1;
-      #10 vif.pclk = 1'b0;
-    end
-  endtask
-
+*/
 task apply_resets();
 
   // INITIALIZE
@@ -49,13 +45,12 @@ task apply_resets();
   vif.tdi        = 1'b0;
   
   vif.trst_n     = 1'b0;
-  vif.dbg_resetn = 1'b0;
-  //vif.PRESETn    = 1'b0;
-
-  repeat (5) @(posedge vif.tclk);
+//  vif.dbg_resetn = 1'b0;
+ 
+ repeat (5) @(posedge vif.tclk);
  @(negedge vif.tclk);
     vif.trst_n     = 1'b1;
-    vif.dbg_resetn = 1'b1;
+   // vif.dbg_resetn = 1'b1;
     //vif.PRESETn    = 1'b1;
 
 endtask
@@ -181,21 +176,22 @@ endtask
 
     // {ADDR, DATA, OP}
     dr_in = {addr, data, 2'b10};
-    $display("dr_in = %h", dr_in);
+   
     // SELECT DMI ACCESS REGISTER
-    goto_shift_ir();
+  /*  goto_shift_ir();
     shift_ir(5'h11, ir_resp);
-
+*/
     // SHIFT DMI PACKET
     goto_shift_dr();
     shift_dr_41(dr_in, dr_out);
-
+repeat(5)
+@(posedge vif.tclk);
     $display("[JTAG_BFM] DMI_WRITE ADDR=%h DATA=%h", addr, data);
 
   endtask
 
 //`````````````````````````````````````DMI_READ```````````````````````````````//
-  task dmi_read (
+ task dmi_read (
       input  bit [6:0]  addr,
       output bit [31:0] rdata    );
 
@@ -207,20 +203,60 @@ endtask
     dr_in = {addr, 32'h0, 2'b01};
 $display("dr_in = %h", dr_in);
     // SELECT DMI REGISTER
-    goto_shift_ir();
+  /*  goto_shift_ir();
     shift_ir(5'h11, ir_resp);
-
+*/
     // SEND READ REQUEST
-    goto_shift_dr();
+   goto_shift_dr();
     shift_dr_41(dr_in, dr_out);
+repeat(5)
+      @(posedge vif.tclk);
 
         rdata = dr_out[33:2];
 
     $display("[JTAG_BFM] DMI_READ ADDR=%h DATA=%h",
               addr, rdata);
 
-  endtask
+  endtask 
 
+
+
+//````````````````````````````````````DMI_NOP``````````````````````````````````//
+
+task dmi_nop
+(
+    input bit [6:0]  addr,
+    input bit [31:0] data
+);
+
+    bit [40:0] dr_in;
+    bit [40:0] dr_out;
+
+    bit [4:0] ir_resp;
+
+    // {ADDR, DATA, OP}
+    // OP = 00 for DMI NOP
+    dr_in = {addr, data, 2'b00};
+
+    $display("dr_in = %h", dr_in);
+
+    // SELECT DMI ACCESS REGISTER
+    /*
+    goto_shift_ir();
+    shift_ir(5'h11, ir_resp);
+    */
+
+    // SHIFT DMI PACKET
+    goto_shift_dr();
+    shift_dr_41(dr_in, dr_out);
+
+    repeat(5)
+        @(posedge vif.tclk);
+
+    $display("[JTAG_BFM] DMI_NOP ADDR=%h DATA=%h",
+              addr, data);
+
+endtask
 
 //```````````````````````````````````````BYPASS_TEST`````````````````````````````//
  task bypass_test();
@@ -284,3 +320,4 @@ endtask
 
   endtask
  endclass
+

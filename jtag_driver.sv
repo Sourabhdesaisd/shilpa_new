@@ -32,12 +32,12 @@ task run_phase(uvm_phase phase);
 
     jtag_txn req;
 
-
+bit [4:0] ir_resp;
     // START CLOCKS
     fork
       bfm.run_clock();
-      bfm.run_dbg_clock();
-      bfm.run_pclk();
+     // bfm.run_dbg_clock();
+      
     join_none
 
     // APPLY RESETS
@@ -46,11 +46,17 @@ bfm.apply_resets();
     // TAP RESEt
 bfm.tap_reset();
 
- repeat(5)
- @(posedge vif.tclk);
 
-  forever begin
 
+
+// Select DMI ACCESS once
+bfm.goto_shift_ir();
+bfm.shift_ir(5'h11, ir_resp);
+
+repeat(5)
+@(posedge vif.tclk);
+
+forever begin
       // GET SEQUENCE ITEM
 seq_item_port.get_next_item(req);
 
@@ -71,6 +77,11 @@ seq_item_port.get_next_item(req);
     2'b01: begin
       bfm.dmi_read(req.addr, req.rdata);
     end
+
+    2'b00: begin
+    bfm.dmi_nop(req.addr, req.data);
+end
+        
   
   endcase
 
@@ -91,7 +102,9 @@ end
 endcase
    
 
-  
+  repeat(50)
+ @(posedge vif.tclk);
+
   
           // COMPLETE ITEM
 seq_item_port.item_done();
